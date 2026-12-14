@@ -1,0 +1,229 @@
+{
+  "kit": {
+    "theme": "amber",
+    "accent": "ffff8c1a"
+  },
+  "qlinkGroups": "columns",
+  "style": {
+    "background": "ff19181a",
+    "text": "fff4efe8",
+    "muted": "ff8a8580"
+  },
+  "pages": [
+    {
+      "name": "FILTER",
+      "background": "juicez_filter.png",
+      "controls": [
+        {
+          "param": "Cutoff",
+          "widget": "knob"
+        },
+        {
+          "param": "VCF Env",
+          "widget": "knob"
+        },
+        {
+          "param": "Attack",
+          "widget": "knob"
+        },
+        {
+          "param": "VCA Level",
+          "widget": "knob"
+        },
+        {
+          "param": "Resonance",
+          "widget": "knob"
+        },
+        {
+          "param": "VCF Env Pol",
+          "widget": "switch"
+        },
+        {
+          "param": "Decay",
+          "widget": "knob"
+        },
+        {
+          "param": "VCA Mode",
+          "widget": "switch"
+        },
+        {
+          "param": "HPF",
+          "widget": "knob"
+        },
+        {
+          "param": "VCF LFO",
+          "widget": "knob"
+        },
+        {
+          "param": "Sustain",
+          "widget": "knob"
+        },
+        {
+          "param": "Chorus",
+          "widget": "switch"
+        },
+        {
+          "param": "Pitch Follow",
+          "widget": "knob"
+        },
+        {
+          "param": "Velocity",
+          "widget": "knob"
+        },
+        {
+          "param": "Release",
+          "widget": "knob"
+        },
+        {
+          "param": "Volume",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "DCO",
+      "background": "juicez_dco.png",
+      "controls": [
+        {
+          "param": "Source Mix",
+          "widget": "knob"
+        },
+        {
+          "param": "DCO2 Tune",
+          "widget": "knob",
+          "polarity": "bipolar"
+        },
+        {
+          "param": "DCO LFO",
+          "widget": "knob"
+        },
+        {
+          "param": "LFO Rate",
+          "widget": "knob"
+        },
+        {
+          "param": "DCO1 Range",
+          "widget": "switch"
+        },
+        {
+          "param": "DCO2 Fine",
+          "widget": "knob",
+          "polarity": "bipolar"
+        },
+        {
+          "param": "DCO Env",
+          "widget": "knob"
+        },
+        {
+          "param": "LFO Delay",
+          "widget": "knob"
+        },
+        {
+          "param": "DCO1 Wave",
+          "widget": "switch"
+        },
+        {
+          "param": "DCO2 Range",
+          "widget": "switch"
+        },
+        {
+          "param": "DCO Env Pol",
+          "widget": "switch"
+        },
+        {
+          "param": "LFO Wave",
+          "widget": "switch"
+        },
+        {
+          "param": "Cross Mod",
+          "widget": "switch"
+        },
+        {
+          "param": "DCO2 Wave",
+          "widget": "switch"
+        },
+        {
+          "param": "DCO Mod To",
+          "widget": "switch"
+        },
+        {
+          "param": "Mod Wheel",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "PLAY",
+      "background": "juicez_play.png",
+      "controls": [
+        {
+          "param": "Voice Mode",
+          "widget": "switch"
+        },
+        {
+          "param": "Transpose",
+          "widget": "knob",
+          "polarity": "bipolar"
+        },
+        {
+          "param": "Arp",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Sequencer",
+          "widget": "switch"
+        },
+        {
+          "param": "Glide",
+          "widget": "knob"
+        },
+        {
+          "param": "Bend Range",
+          "widget": "switch"
+        },
+        {
+          "param": "Arp Rate",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Seq Rate",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Uni Detune",
+          "widget": "knob"
+        },
+        {
+          "param": "Hold",
+          "widget": "switch"
+        },
+        {
+          "param": "Arp Octaves",
+          "widget": "knob"
+        },
+        {
+          "param": "Seq Rest",
+          "widget": "switch"
+        },
+        {
+          "param": "Drift",
+          "widget": "knob"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "param": "Arp Gate",
+          "widget": "knob"
+        },
+        {
+          "param": "Seq Tie",
+          "widget": "switch"
+        }
+      ]
+    }
+  ]
+}

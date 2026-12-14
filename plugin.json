@@ -1,0 +1,17 @@
+{
+  "name": "Juicez",
+  "manufacturer": "GreasyCratez",
+  "version": "0.1.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "Jcez",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/juicez-arm32.so",
+  "file64": "VST/juicez-arm64.so",
+  "description": "Six-voice DCO polysynth in the style of the JX-3P: two DCOs (saw, pulse, square, noise) with sync and metal cross-mod, 24 dB resonant filter with a four-step high-pass, one ADSR, LFO with delay, stereo chorus, a 128-step polyphonic step sequencer, plus an arpeggiator, unison and solo. 22 original programs.",
+  "author": "GreasyCratez",
+  "url": "",
+  "license": "MIT"
+}

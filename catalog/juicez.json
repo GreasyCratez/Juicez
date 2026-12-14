@@ -1,0 +1,19 @@
+{
+  "id": "juicez",
+  "name": "Juicez",
+  "author": "GreasyCratez",
+  "repo": "GreasyCratez/Juicez",
+  "kind": "instrument",
+  "license": "MIT",
+  "summary": "JX-3P-style six-voice polysynth. Two DCOs per voice with sync and metal cross mod, a 24 dB resonant filter with high-pass, one ADSR, a delayed LFO and the classic stereo chorus. Adds unison and solo modes, glide, an arpeggiator and a 128-step chord sequencer that saves with the project. 22 original presets.",
+  "style": "polysynth",
+  "tags": [
+    "analog-style",
+    "jx-3p-style",
+    "dco",
+    "chorus",
+    "arpeggiator",
+    "step-sequencer"
+  ],
+  "min_os": "3.10.1"
+}
