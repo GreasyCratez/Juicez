@@ -6,27 +6,11 @@
 
 #include <cstdio>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
 using namespace jcz;
-
-static Settings settingsOf(const std::vector<float>& v)
-{
-    Settings s;
-    s.volume = v[kVolume]; s.d1Range = (int)v[kD1Range]; s.d1Wave = (int)v[kD1Wave]; s.d2Range = (int)v[kD2Range];
-    s.d2Wave = (int)v[kD2Wave]; s.xmod = (int)v[kXMod]; s.d2Tune = (int)v[kD2Tune]; s.d2Fine = v[kD2Fine];
-    s.dcoLfo = v[kDcoLfo]; s.dcoEnv = v[kDcoEnv]; s.dcoEnvPol = (int)v[kDcoEnvPol]; s.dcoModTo = (int)v[kDcoModTo];
-    s.mix = v[kMix]; s.hpf = (int)v[kHpf]; s.cutoff = v[kCutoff]; s.reso = v[kReso]; s.vcfEnv = v[kVcfEnv];
-    s.vcfEnvPol = (int)v[kVcfEnvPol]; s.vcfLfo = v[kVcfLfo]; s.keyFollow = v[kKeyFollow]; s.vcaMode = (int)v[kVcaMode];
-    s.vcaLevel = v[kVcaLevel]; s.attack = v[kAttack]; s.decay = v[kDecay]; s.sustain = v[kSustain]; s.release = v[kRelease];
-    s.lfoWave = (int)v[kLfoWave]; s.lfoDelay = v[kLfoDelay]; s.lfoRate = v[kLfoRate]; s.chorus = v[kChorus] >= 0.5f;
-    s.bendRange = (int)v[kBendRange]; s.modWheelDepth = v[kModWheel]; s.hold = false; s.transpose = (int)v[kTranspose];
-    s.voiceMode = (int)v[kVoiceMode]; s.glide = v[kGlide]; s.uniDetune = v[kUniDetune]; s.drift = v[kDrift];
-    s.velocity = v[kVelocity]; s.arp = (int)v[kArp]; s.arpRate = (int)v[kArpRate]; s.arpOct = (int)v[kArpOct];
-    s.arpGate = v[kArpGate]; s.seqMode = 0; s.seqRate = (int)v[kSeqRate];
-    return s;
-}
 
 static void writeWav(const std::string& path, const std::vector<float>& L, const std::vector<float>& R, int fs)
 {
@@ -58,7 +42,8 @@ int main(int argc, char** argv)
     for (const auto& p : presets())
     {
         Engine e; e.prepare((float)fs);
-        const Settings s = settingsOf(presetValues(p));
+        const std::vector<float> pv = presetValues(p);
+        Settings s = settingsFrom(pv.data()); s.hold = false; s.seqMode = 0;   // every 0.3.0 control too
         e.set(s); e.setTransport(false, 0.0, 100.0);
         std::vector<float> L, R;
         auto run = [&](double secs) {
@@ -68,7 +53,10 @@ int main(int argc, char** argv)
         };
         const bool mono = s.voiceMode != 0;
         if (mono)
-            for (int k = 0; k < 8; ++k) { e.noteOn(bass[k], 100); run(0.25); e.noteOff(bass[k]); run(0.05); }
+            {
+                const int up = !(std::strstr(p.name, "Bass") || std::strstr(p.name, "Sub") || std::strstr(p.name, "Glide")) ? 24 : 0;   // leads up where they live
+                for (int k = 0; k < 8; ++k) { e.noteOn(bass[k] + up, 100); run(0.25); e.noteOff(bass[k] + up); run(0.05); }
+            }
         else
             for (const auto& c : chords)
             {

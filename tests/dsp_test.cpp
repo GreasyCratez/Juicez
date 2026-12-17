@@ -3,6 +3,8 @@
 //
 // SPDX-License-Identifier: MIT
 #include "juicez_engine.h"
+#include "juicez_jx3p.h"
+#include "juicez_patchgen.h"
 #include "juicez_params.h"
 #include "juicez_presets.h"
 
@@ -27,19 +29,7 @@ static constexpr float kFs = 44100.0f;
 static Settings fromPreset(const Preset& p)
 {
     const std::vector<float> v = presetValues(p);
-    Settings s;
-    s.volume = v[kVolume]; s.d1Range = (int)v[kD1Range]; s.d1Wave = (int)v[kD1Wave]; s.d2Range = (int)v[kD2Range];
-    s.d2Wave = (int)v[kD2Wave]; s.xmod = (int)v[kXMod]; s.d2Tune = (int)v[kD2Tune]; s.d2Fine = v[kD2Fine];
-    s.dcoLfo = v[kDcoLfo]; s.dcoEnv = v[kDcoEnv]; s.dcoEnvPol = (int)v[kDcoEnvPol]; s.dcoModTo = (int)v[kDcoModTo];
-    s.mix = v[kMix]; s.hpf = (int)v[kHpf]; s.cutoff = v[kCutoff]; s.reso = v[kReso]; s.vcfEnv = v[kVcfEnv];
-    s.vcfEnvPol = (int)v[kVcfEnvPol]; s.vcfLfo = v[kVcfLfo]; s.keyFollow = v[kKeyFollow]; s.vcaMode = (int)v[kVcaMode];
-    s.vcaLevel = v[kVcaLevel]; s.attack = v[kAttack]; s.decay = v[kDecay]; s.sustain = v[kSustain]; s.release = v[kRelease];
-    s.lfoWave = (int)v[kLfoWave]; s.lfoDelay = v[kLfoDelay]; s.lfoRate = v[kLfoRate]; s.chorus = v[kChorus] >= 0.5f;
-    s.bendRange = (int)v[kBendRange]; s.modWheelDepth = v[kModWheel]; s.hold = v[kHold] >= 0.5f; s.transpose = (int)v[kTranspose];
-    s.voiceMode = (int)v[kVoiceMode]; s.glide = v[kGlide]; s.uniDetune = v[kUniDetune]; s.drift = v[kDrift];
-    s.velocity = v[kVelocity]; s.arp = (int)v[kArp]; s.arpRate = (int)v[kArpRate]; s.arpOct = (int)v[kArpOct];
-    s.arpGate = v[kArpGate]; s.seqMode = (int)v[kSeqMode]; s.seqRate = (int)v[kSeqRate];
-    return s;
+    return settingsFrom(v.data());
 }
 
 struct Buf { std::vector<float> L, R; };
@@ -188,6 +178,41 @@ static void testFilter()
     CHECK(h3 < 0.5f * h0, "HPF 3 thins a low note (%.4f vs %.4f)", h3, h0);
 }
 
+// 0.4.0 output stage: Brilliance tilts, Condition dulls without a level jump, Circuit Mod wanders; defaults are neutral
+static void testOutputStage()
+{
+    auto go = [](float bri, float cm, float cond, int note = 57) {
+        Engine e; e.prepare(kFs);
+        Settings s = plainSaw(); s.brilliance = bri; s.circuitMod = cm; s.condition = cond; e.set(s);
+        e.noteOn(note, 100); e.noteOn(note + 4, 100); e.noteOn(note + 7, 100);
+        return run(e, 44100);
+    };
+    auto bright = [](const Buf& b) {
+        double d = 0; for (int i = 5001; i < 44100; ++i) d += (double)(b.L[i] - b.L[i - 1]) * (b.L[i] - b.L[i - 1]);
+        return std::sqrt(d / (44100 - 5001)) / rmsOf(b.L, 5000, 44100);
+    };
+    const Buf flat = go(64, 0, 0), hi = go(127, 0, 0), lo = go(0, 0, 0), old = go(64, 0, 127), wob = go(64, 127, 0);
+    CHECK(finite(hi.L) && finite(lo.L) && finite(old.L) && finite(wob.L), "output stage stays finite");
+    CHECK(bright(hi) > 1.5 * bright(flat) && bright(lo) < 0.8 * bright(flat), "Brilliance tilts (lo %.3f flat %.3f hi %.3f)",
+          bright(lo), bright(flat), bright(hi));
+    CHECK(bright(old) < 0.85 * bright(flat), "Condition dulls the top (%.3f vs %.3f)", bright(old), bright(flat));
+    const float dl = db(rmsOf(old.L, 5000, 44100)) - db(rmsOf(flat.L, 5000, 44100));
+    CHECK(std::fabs(dl) < 3.0f, "Condition holds the level (%.2f dB)", dl);
+    for (float v : { 0.0f, 127.0f })
+    {
+        const Buf b = v > 0 ? hi : lo;
+        const float d = db(rmsOf(b.L, 5000, 44100)) - db(rmsOf(flat.L, 5000, 44100));
+        CHECK(std::fabs(d) < 6.0f, "Brilliance %g level %.2f dB", v, d);
+    }
+    float diff = 0; for (int i = 0; i < 44100; ++i) diff = std::max(diff, std::fabs(wob.L[i] - flat.L[i]));
+    CHECK(diff > 0.01f, "Circuit Mod changes the sound (%g)", diff);
+    Engine q; q.prepare(kFs); Settings s = plainSaw(); s.condition = 127; q.set(s); run(q, 44100);
+    const Buf quiet = run(q, 44100);
+    CHECK(peakOf(quiet.L) < 1e-4f, "no hiss with no notes (%g)", peakOf(quiet.L));
+    const Settings d = settingsFrom([] { static float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = (float)kDefs[i].def; return v; }());
+    CHECK(d.brilliance == 64.0f && d.circuitMod == 0.0f && d.condition == 0.0f, "0.4.0 defaults are neutral");
+}
+
 static void testCrossMod()
 {
     for (int xm = 1; xm <= 2; ++xm)
@@ -318,6 +343,255 @@ static void testPresets()
     }
 }
 
+
+// ---- 0.3.0 -------------------------------------------------------------------------------------------------------------
+static Settings plainInit() { Settings s; s.chorus = false; s.drift = 0; s.lfoDelay = 0; return s; }
+
+static int voicesSounding(const Engine& e) { int n = 0; for (int i = 0; i < kVoices; ++i) n += e.voice(i).active() ? 1 : 0; return n; }
+
+static void testDcoSwitches()
+{
+    // DCO LFO deep and fast: with DCO-1's switch off and DCO-2 silent in the mix, the pitch must not wobble
+    auto wobble = [](bool d1Lfo) {
+        Engine e; e.prepare(kFs);
+        Settings s = plainInit(); s.mix = 0; s.dcoLfo = 127; s.lfoRate = 100; s.d1Lfo = d1Lfo; s.cutoff = 127;
+        e.set(s); e.noteOn(60, 100);
+        run(e, 4410);
+        float lo = 1e9f, hi = 0;
+        for (int k = 0; k < 40; ++k) { run(e, 256); lo = std::min(lo, e.voice(0).inc1); hi = std::max(hi, e.voice(0).inc1); }
+        return hi / lo;
+    };
+    CHECK(wobble(true) > 1.2f, "DCO-1 LFO on moves DCO-1: ratio %.3f", wobble(true));
+    CHECK(wobble(false) < 1.001f, "DCO-1 LFO off holds DCO-1: ratio %.4f", wobble(false));
+    // old patches: DCO MOD TO = DCO-2 still turns DCO-1's modulation off
+    Engine e; e.prepare(kFs);
+    Settings s = plainInit(); s.dcoEnv = 127; s.dcoModTo = 1; e.set(s); e.noteOn(60, 100); run(e, 2000);
+    const float r1 = e.voice(0).inc1 * kFs / 261.6256f, r2 = e.voice(0).inc2 * kFs / 261.6256f;
+    CHECK(std::fabs(r1 - 1.0f) < 0.01f && r2 > 1.5f, "DCO MOD TO DCO-2: DCO-1 %.3f, DCO-2 %.3f", r1, r2);
+    s.dcoModTo = 0; s.d2Env = false; e.set(s); run(e, 256);
+    CHECK(e.voice(0).inc1 * kFs / 261.6256f > 1.5f && std::fabs(e.voice(0).inc2 * kFs / 261.6256f - 1.0f) < 0.02f,
+          "DCO-2 ENV off: only DCO-1 bends");
+}
+
+static void testPwmAndEnv2()
+{
+    // pulse width: the share of each cycle above the mean follows the knob; full PWM stays finite
+    auto duty = [](float pw, float pwm) {
+        Engine e; e.prepare(kFs);
+        Settings s = plainInit(); s.d1Wave = 1; s.mix = 0; s.d1Pw = pw; s.pwm = pwm; s.cutoff = 127; s.reso = 0; s.lfoRate = 90;
+        e.set(s); e.noteOn(48, 100);
+        Buf b = run(e, 22050);
+        double mean = 0; for (int i = 4410; i < 22050; ++i) mean += b.L[i];
+        mean /= (22050 - 4410);
+        int up = 0; for (int i = 4410; i < 22050; ++i) up += b.L[i] > mean ? 1 : 0;
+        return std::make_pair((float)up / (22050 - 4410), finite(b.L));
+    };
+    CHECK(duty(120, 0).first < 0.2f && duty(10, 0).first > 0.35f, "pulse width follows the knob: %.2f / %.2f",
+          duty(120, 0).first, duty(10, 0).first);
+    CHECK(duty(65, 127).second, "PWM full depth stays finite");
+    // ENV-2 on the VCA: ENV-1 decays to silence fast, ENV-2 sustains, so the voice keeps sounding
+    Engine e; e.prepare(kFs);
+    Settings s = plainInit(); s.decay = 10; s.sustain = 0; s.vcaEnv = 1; s.e2Sustain = 127; e.set(s);
+    e.noteOn(60, 100);
+    Buf b = run(e, 44100);
+    CHECK(rmsOf(b.L, 30000, 44100) > 0.01f, "ENV-2 holds the VCA open: %.4f", rmsOf(b.L, 30000, 44100));
+    s.vcaEnv = 0; Engine f; f.prepare(kFs); f.set(s); f.noteOn(60, 100);
+    Buf c = run(f, 44100);
+    CHECK(rmsOf(c.L, 30000, 44100) < rmsOf(b.L, 30000, 44100) * 0.2f, "ENV-1 on the VCA decays away");
+    e.noteOff(60); run(e, 44100 * 2);
+    CHECK(e.activeVoices() == 0, "ENV-2 voice ends after its release");
+}
+
+static void testKeyAssignChordVel()
+{
+    // Rotary: three separate notes land on three different voices in turn, even after release
+    Engine e; e.prepare(kFs);
+    Settings s = plainInit(); s.keyAssign = 1; s.release = 0; e.set(s);
+    int used[3];
+    for (int k = 0; k < 3; ++k)
+    {
+        e.noteOn(60, 100); run(e, 256);
+        for (int i = 0; i < kVoices; ++i) if (e.voice(i).gate) used[k] = i;
+        e.noteOff(60); run(e, 256);
+    }
+    CHECK(used[0] != used[1] && used[1] != used[2], "rotary walks the voices: %d %d %d", used[0], used[1], used[2]);
+    // Poly 2: the same note again reuses the lowest voice
+    Engine f; f.prepare(kFs); s.keyAssign = 2; s.release = 60; f.set(s);
+    f.noteOn(62, 100); run(f, 2000); f.noteOff(62); run(f, 256); f.noteOn(64, 100); run(f, 256);
+    CHECK(f.voice(0).gate && f.voice(0).note == 64, "poly 2 takes the lowest voice");
+    // chord memory: one key plays the stored chord; learning takes the held keys
+    Engine c; c.prepare(kFs); s = plainInit(); c.set(s);
+    c.noteOn(60, 100); c.noteOn(63, 100); c.noteOn(67, 100); c.noteOn(70, 100);
+    CHECK(c.learnChord() && c.chordSize() == 4 && c.chordOffset(3) == 10, "learn a four-note chord: %d", c.chordSize());
+    c.allNotesOff(); run(c, 44100);
+    s.chord = true; c.set(s); c.noteOn(50, 100); run(c, 256);
+    CHECK(voicesSounding(c) == 4, "one key, four voices: %d", voicesSounding(c));
+    c.noteOff(50); run(c, 44100 * 2);
+    CHECK(c.activeVoices() == 0, "the chord ends on key-up");
+    // velocity to VCA only: the filter does not move with velocity
+    Engine v1; v1.prepare(kFs); s = plainInit(); s.velocity = 127; s.velDest = 2; v1.set(s); v1.noteOn(60, 20); run(v1, 512);
+    Engine v2; v2.prepare(kFs); v2.set(s); v2.noteOn(60, 127); run(v2, 512);
+    CHECK(std::fabs(v1.voice(0).G - v2.voice(0).G) < 1e-4f, "VCA-only velocity leaves the filter alone");
+}
+
+static void testAssign()
+{
+    Engine e; e.prepare(kFs);
+    Settings s = plainInit(); s.cutoff = 40; s.asgSrc[0] = 1; s.asgDst[0] = 0; s.asgAmt[0] = 127; e.set(s);
+    e.noteOn(60, 100); run(e, 512);
+    const float g0 = e.voice(0).G;
+    e.modWheel(127); run(e, 512);
+    CHECK(e.voice(0).G > g0 * 2.0f, "wheel -> cutoff opens the filter: %.4f -> %.4f", g0, e.voice(0).G);
+    s.asgSrc[0] = 2; s.asgDst[0] = 8; s.asgAmt[0] = 0; e.set(s); e.modWheel(0);
+    e.pressure(127); Buf b = run(e, 4410);
+    CHECK(rmsOf(b.L, 2000, 4410) < 0.003f, "pressure -> VCA level, negative, closes the VCA: %.4f", rmsOf(b.L, 2000, 4410));
+}
+
+static void testEditor()
+{
+    Engine e; e.prepare(kFs);
+    Settings s = plainInit(); s.seqEdit = true; s.seqCursor = 1; e.set(s);
+    // step entry: a chord, then a single note; the cursor advance is reported
+    e.noteOn(60, 100); e.noteOn(64, 100); run(e, 256);
+    CHECK(e.takeEditAdvance() == 1 && e.pattern().len == 1 && e.pattern().steps[0].n == 2, "chord entered at step 1");
+    e.noteOff(60); e.noteOff(64); run(e, 4410);
+    s.seqCursor = 2; e.set(s); e.noteOn(67, 100); run(e, 256); e.noteOff(67);
+    CHECK(e.pattern().len == 2 && e.pattern().steps[1].notes[0] == 67, "note entered at step 2");
+    e.stepNudge(1, 12);
+    CHECK(e.pattern().steps[1].notes[0] == 79, "octave up");
+    e.stepNudge(0, -1);
+    CHECK(e.pattern().steps[0].notes[0] == 59 && e.pattern().steps[0].notes[1] == 63, "whole chord down a semitone");
+    e.stepInsert(0);
+    CHECK(e.pattern().len == 3 && e.pattern().steps[1].n == 2, "insert copies the step");
+    e.stepTie(1);
+    CHECK(e.pattern().steps[1].tie, "tie");
+    e.stepRest(3);
+    CHECK(e.pattern().len == 4 && e.pattern().steps[3].n == 0, "rest at the end appends");
+    e.stepDelete(0);
+    CHECK(e.pattern().len == 3 && !e.pattern().steps[0].tie, "delete; a tie can never be first");
+    e.stepNudge(5, 1); e.stepDelete(9); e.stepTie(0);
+    CHECK(e.pattern().len == 3, "edits past the end are ignored");
+    {
+        Engine f; f.prepare(kFs);
+        Settings q = plainInit(); q.seqEdit = true; q.seqCursor = 7; f.set(q);
+        f.noteOn(60, 100); run(f, 256); f.noteOff(60);
+        CHECK(f.pattern().len == 7 && f.pattern().steps[5].n == 0 && f.pattern().steps[6].n == 1, "a gap fills with rests");
+        f.stepRest(120);
+        CHECK(f.pattern().len == 8, "far past the end appends: %d", f.pattern().len);
+    }
+    // overwrite at a cursor inside the pattern
+    s.seqCursor = 2; e.set(s); e.noteOn(40, 100); run(e, 256); e.noteOff(40);
+    CHECK(e.pattern().len == 3 && e.pattern().steps[1].n == 1 && e.pattern().steps[1].notes[0] == 40, "entry replaces the step");
+    // the edited pattern plays
+    s.seqEdit = false; s.seqMode = 2; e.set(s); e.allNotesOff();
+    e.noteOn(60, 100); Buf b = run(e, 44100);
+    CHECK(finite(b.L) && peakOf(b.L) > 0.01f, "edited pattern plays");
+}
+
+static void testJx3p()
+{
+    // every factory program survives Juicez -> tone -> Juicez for the parameters the original has
+    for (const auto& p : presets())
+    {
+        std::vector<float> v = presetValues(p);
+        const Tone t = valuesToTone(v.data());
+        CHECK(toneValid(t), "%s: tone valid", p.name);
+        float w[kNumParams];
+        toneToValues(t, w);
+        const int sw[] = { kD1Range, kD1Wave, kD2Range, kD2Wave, kXMod, kD2Tune, kHpf, kVcfEnvPol, kVcaMode, kLfoWave, kChorus, kDcoEnvPol };
+        for (int i : sw) CHECK(std::lround(w[i]) == std::lround(v[i]), "%s: %s %g -> %g", p.name, kDefs[i].id, v[i], w[i]);
+        const int kn[] = { kD2Fine, kDcoEnv, kDcoLfo, kMix, kReso, kCutoff, kVcfEnv, kVcfLfo, kKeyFollow, kVcaLevel, kLfoRate, kLfoDelay,
+                           kAttack, kDecay, kSustain, kRelease };
+        for (int i : kn) CHECK(std::fabs(w[i] - v[i]) <= 0.5f, "%s: %s %g -> %g", p.name, kDefs[i].id, v[i], w[i]);
+    }
+    // a bank as the Tauntek firmware frames it (7 bytes + 32 x 42 nibbles), both nibble orders, with and without a
+    // checksum byte, and as our own tool writes it
+    std::vector<Tone> tones;
+    for (size_t i = 0; i < 32; ++i) tones.push_back(valuesToTone(presetValues(presets()[i % presets().size()]).data()));
+    for (int variant = 0; variant < 4; ++variant)
+    {
+        const bool lowFirst = variant & 1, check = variant & 2;
+        std::vector<uint8_t> f = { 0xF0, 0x41, 0x35, 0x00, 0x21 };
+        if (!check) f.push_back(0x20);
+        for (const Tone& t : tones)
+            for (uint8_t b : t) { f.push_back(lowFirst ? (b & 15) : (b >> 4)); f.push_back(lowFirst ? (b >> 4) : (b & 15)); }
+        if (check) f.push_back(0x11);
+        f.push_back(0xF7);
+        if (!check) CHECK(f.size() == 1351, "Tauntek-sized bank: %d bytes", (int)f.size());
+        std::vector<Tone> got;
+        CHECK(parseBankBytes(f, got) == 32, "variant %d reads 32 tones: %d", variant, (int)got.size());
+        bool same = got.size() == 32;
+        for (size_t i = 0; same && i < 32; ++i) same = got[i] == tones[i];
+        CHECK(same, "variant %d: every byte back", variant);
+    }
+    // raw 26-byte tape records
+    std::vector<uint8_t> raw;
+    for (int i = 0; i < 16; ++i)
+    {
+        uint8_t r[26] = { 0x80, 0, 2, (uint8_t)i };
+        std::memcpy(r + 4, tones[(size_t)i].data(), 21);
+        unsigned sum = 0; for (int k = 0; k < 25; ++k) sum += r[k];
+        r[25] = (uint8_t)sum;
+        raw.insert(raw.end(), r, r + 26);
+    }
+    std::vector<Tone> got;
+    CHECK(parseBankBytes(raw, got) == 16 && got[5] == tones[5], "raw tape records");
+    // junk is refused
+    std::vector<uint8_t> junk = { 0xF0, 0x43, 0x10, 0x7F, 0x7F, 0x00, 0x13, 0xF7 };
+    got.clear();
+    CHECK(parseBankBytes(junk, got) == 0, "junk SysEx gives no patches");
+    // a synthesized tape dump (one cycle per bit, 882 / 3675 Hz, 11-bit frames, every record twice), at 44.1 kHz
+    dsp::WavData w; w.sampleRate = 44100; w.channels.resize(1);
+    auto& x = w.channels[0];
+    double ph = 0.0;
+    auto cycle = [&](double hz) { const int n = (int)std::lround(44100.0 / hz); for (int k = 0; k < n; ++k) { x.push_back(0.6f * (float)std::sin(ph)); ph += 6.283185307 / n; } ph = 0.0; };
+    for (int k = 0; k < 4096; ++k) cycle(882.0);
+    for (int i = 0; i < 32; ++i)
+        for (int copy = 0; copy < 2; ++copy)
+        {
+            uint8_t r[26] = { 0x80, 0, (uint8_t)(2 + i / 16), (uint8_t)(i % 16) };
+            std::memcpy(r + 4, tones[(size_t)i].data(), 21);
+            unsigned sum = 0; for (int k = 0; k < 25; ++k) sum += r[k];
+            r[25] = (uint8_t)sum;
+            for (uint8_t b : r)
+            {
+                cycle(3675.0);
+                for (int k = 0; k < 8; ++k) cycle(((b >> k) & 1) ? 882.0 : 3675.0);
+                cycle(882.0); cycle(882.0);
+            }
+        }
+    for (int k = 0; k < 200; ++k) cycle(882.0);
+    for (size_t i = 0; i < x.size(); ++i) x[i] += 0.02f * (float)std::sin(i * 0.37);   // a little hum and hiss
+    got.clear();
+    const int nt = decodeTape(w, got);
+    bool same = nt == 32;
+    for (size_t i = 0; same && i < 32; ++i) same = got[i] == tones[i];
+    CHECK(same, "tape dump decodes every patch: %d", nt);
+    CHECK(placeLabel(0, 32) == "C-1" && placeLabel(31, 32) == "D-16" && placeLabel(16, 64) == "B-1", "bank labels");
+}
+
+static void testGenerator()
+{
+    GenRng r;
+    for (int type = 0; type <= 9; ++type)
+        for (int n = 0; n < 20; ++n)
+        {
+            std::vector<float> v = presetValues(presets()[0]);
+            v[kVolume] = 77;
+            generatePatch(type, r, v.data());
+            bool inRange = v[kVolume] == 77;
+            for (int i = 0; i < kNumParams; ++i) inRange &= v[i] >= kDefs[i].lo && v[i] <= kDefs[i].hi;
+            CHECK(inRange, "generator type %d keeps every value in range and leaves Volume", type);
+            if (n == 0)
+            {
+                Engine e; e.prepare(kFs); e.set(settingsFrom(v.data()));
+                e.noteOn(48, 100); e.noteOn(55, 100); e.noteOn(64, 100);
+                Buf b = run(e, 44100);
+                CHECK(finite(b.L) && peakOf(b.L) < 1.0f, "generated type %d plays cleanly (peak %.2f)", type, peakOf(b.L));
+            }
+        }
+}
+
 static void testCpu()
 {
     Engine e; e.prepare(kFs);
@@ -339,11 +613,19 @@ int main()
     testVoicesAndRelease();
     testHold();
     testFilter();
+    testOutputStage();
     testCrossMod();
     testUnisonSolo();
     testArp();
     testSequencer();
     testPresets();
+    testDcoSwitches();
+    testPwmAndEnv2();
+    testKeyAssignChordVel();
+    testAssign();
+    testEditor();
+    testJx3p();
+    testGenerator();
     testCpu();
     std::printf("%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

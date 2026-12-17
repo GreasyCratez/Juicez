@@ -4,7 +4,18 @@
   "kind": "instrument",
   "style": "polysynth",
   "family": "Synth",
-  "tags": ["analog-style", "jx-3p-style", "dco", "chorus", "arpeggiator", "step-sequencer"],
-  "clap": ["instrument", "synthesizer", "stereo"],
+  "tags": [
+    "virtual-analog",
+    "polyphonic",
+    "arpeggiator",
+    "step-sequencer",
+    "chorus",
+    "sysex-import"
+  ],
+  "clap": [
+    "instrument",
+    "synthesizer",
+    "stereo"
+  ],
   "vst3": "Instrument|Synth"
 }

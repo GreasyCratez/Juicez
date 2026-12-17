@@ -1,0 +1,602 @@
+{
+ "Init": {
+  "volume": 117,
+  "vca_level": 96
+ },
+ "Pop Brass": {
+  "volume": 126,
+  "vca_level": 96
+ },
+ "Swell Brass": {
+  "volume": 109,
+  "vca_level": 96
+ },
+ "Fanfare": {
+  "volume": 113,
+  "vca_level": 96
+ },
+ "Jump Stab": {
+  "volume": 124,
+  "vca_level": 96
+ },
+ "Big Brass Stab": {
+  "volume": 97,
+  "vca_level": 96
+ },
+ "Wah Brass": {
+  "volume": 127,
+  "vca_level": 106
+ },
+ "Solo Trumpet": {
+  "volume": 127,
+  "vca_level": 125
+ },
+ "Silk Strings": {
+  "volume": 89,
+  "vca_level": 96
+ },
+ "Moving Strings": {
+  "volume": 85,
+  "vca_level": 96
+ },
+ "Analog Strings": {
+  "volume": 95,
+  "vca_level": 96
+ },
+ "Seasick Strings": {
+  "volume": 119,
+  "vca_level": 96
+ },
+ "Hollow Pad": {
+  "volume": 83,
+  "vca_level": 96
+ },
+ "Resonant Sweep": {
+  "volume": 127,
+  "vca_level": 100
+ },
+ "Dark Ensemble": {
+  "volume": 111,
+  "vca_level": 96
+ },
+ "Space Harp": {
+  "volume": 127,
+  "vca_level": 109
+ },
+ "Brass And Strings": {
+  "volume": 92,
+  "vca_level": 96
+ },
+ "Orchestra Pad": {
+  "volume": 126,
+  "vca_level": 96
+ },
+ "Sweet PWM": {
+  "volume": 82,
+  "vca_level": 96
+ },
+ "Smooth Pad": {
+  "volume": 103,
+  "vca_level": 96
+ },
+ "Ethereal": {
+  "volume": 125,
+  "vca_level": 96
+ },
+ "Space Sweep": {
+  "volume": 127,
+  "vca_level": 104
+ },
+ "Noise Riser": {
+  "volume": 127,
+  "vca_level": 105
+ },
+ "Drift Pad": {
+  "volume": 127,
+  "vca_level": 110
+ },
+ "Glass Choir": {
+  "volume": 127,
+  "vca_level": 99
+ },
+ "Rotary Pad": {
+  "volume": 87,
+  "vca_level": 96
+ },
+ "Bloom Pad": {
+  "volume": 95,
+  "vca_level": 96
+ },
+ "Tape Pad": {
+  "volume": 101,
+  "vca_level": 96
+ },
+ "Vapor Chord": {
+  "volume": 78,
+  "vca_level": 96
+ },
+ "Fifths Pad": {
+  "volume": 106,
+  "vca_level": 96
+ },
+ "Rolling Wah": {
+  "volume": 127,
+  "vca_level": 105
+ },
+ "Cinema Horns": {
+  "volume": 122,
+  "vca_level": 96
+ },
+ "Eighties Bass": {
+  "volume": 127,
+  "vca_level": 118
+ },
+ "Funk Techno Bass": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Retrowave Bass": {
+  "volume": 127,
+  "vca_level": 108
+ },
+ "Acid Squelch": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Tech House Bass": {
+  "volume": 116,
+  "vca_level": 96
+ },
+ "Reese Bass": {
+  "volume": 91,
+  "vca_level": 96
+ },
+ "Pluck Bass": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Detroit Bass": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Deep Sub": {
+  "volume": 127,
+  "vca_level": 111
+ },
+ "Boom Glide": {
+  "volume": 119,
+  "vca_level": 96
+ },
+ "Sync Growl Bass": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Metal Bass": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Unison Bass": {
+  "volume": 123,
+  "vca_level": 96
+ },
+ "Wobble Bass": {
+  "volume": 127,
+  "vca_level": 107
+ },
+ "Slap Bass": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Italo Octaves": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Sync Sweep": {
+  "volume": 118,
+  "vca_level": 96
+ },
+ "Sync Wah": {
+  "volume": 127,
+  "vca_level": 118
+ },
+ "Sync Lead": {
+  "volume": 127,
+  "vca_level": 116
+ },
+ "Sync Wheel Lead": {
+  "volume": 127,
+  "vca_level": 104
+ },
+ "Retrowave Lead": {
+  "volume": 127,
+  "vca_level": 112
+ },
+ "Fat PWM Lead": {
+  "volume": 122,
+  "vca_level": 96
+ },
+ "Unison Saw Lead": {
+  "volume": 95,
+  "vca_level": 96
+ },
+ "Whistle Lead": {
+  "volume": 127,
+  "vca_level": 98
+ },
+ "Breathy Flute": {
+  "volume": 115,
+  "vca_level": 96
+ },
+ "Pressure Lead": {
+  "volume": 127,
+  "vca_level": 103
+ },
+ "Metal Lead": {
+  "volume": 127,
+  "vca_level": 109
+ },
+ "Theremin": {
+  "volume": 116,
+  "vca_level": 96
+ },
+ "Space Chimes": {
+  "volume": 101,
+  "vca_level": 96
+ },
+ "Metal Bell": {
+  "volume": 102,
+  "vca_level": 96
+ },
+ "Clock Chimes": {
+  "volume": 97,
+  "vca_level": 96
+ },
+ "Hoover": {
+  "volume": 84,
+  "vca_level": 96
+ },
+ "Clav": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Fat Funk": {
+  "volume": 127,
+  "vca_level": 117
+ },
+ "Combo Organ": {
+  "volume": 85,
+  "vca_level": 96
+ },
+ "Electric Piano": {
+  "volume": 127,
+  "vca_level": 107
+ },
+ "Poly Pluck": {
+  "volume": 127,
+  "vca_level": 118
+ },
+ "Kernel Pop Arp": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Minneapolis Stab": {
+  "volume": 127,
+  "vca_level": 107
+ },
+ "Italo Arp": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Harpsichord": {
+  "volume": 127,
+  "vca_level": 112
+ },
+ "Marimba": {
+  "volume": 127,
+  "vca_level": 110
+ },
+ "House Chord": {
+  "volume": 127,
+  "vca_level": 96
+ },
+ "Dub Chord": {
+  "volume": 127,
+  "vca_level": 114
+ },
+ "Laser Zap": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Random Bubbles": {
+  "volume": 115,
+  "vca_level": 96
+ },
+ "Wind And Surf": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Lo-Fi Keys": {
+  "volume": 126,
+  "vca_level": 96
+ },
+ "Warm Brass Pad": {
+  "volume": 100,
+  "vca_level": 96
+ },
+ "Horn Section": {
+  "volume": 123,
+  "vca_level": 96
+ },
+ "Power Chord Stab": {
+  "volume": 127,
+  "vca_level": 116
+ },
+ "Low Strings": {
+  "volume": 101,
+  "vca_level": 96
+ },
+ "Synth Choir": {
+  "volume": 127,
+  "vca_level": 105
+ },
+ "Octave Strings": {
+  "volume": 107,
+  "vca_level": 96
+ },
+ "PWM Brass": {
+  "volume": 91,
+  "vca_level": 96
+ },
+ "Glass Keys": {
+  "volume": 111,
+  "vca_level": 96
+ },
+ "Poly Sync Keys": {
+  "volume": 127,
+  "vca_level": 100
+ },
+ "Funky Wah Keys": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Eighties Brass Lead": {
+  "volume": 91,
+  "vca_level": 96
+ },
+ "Orchestra Hit": {
+  "volume": 127,
+  "vca_level": 99
+ },
+ "Tape Flutes": {
+  "volume": 82,
+  "vca_level": 96
+ },
+ "Soft Saw Pad": {
+  "volume": 104,
+  "vca_level": 96
+ },
+ "Ice Rink Pad": {
+  "volume": 127,
+  "vca_level": 106
+ },
+ "Neon Poly": {
+  "volume": 114,
+  "vca_level": 96
+ },
+ "Boom Bap Keys": {
+  "volume": 121,
+  "vca_level": 96
+ },
+ "Funk Whine Lead": {
+  "volume": 114,
+  "vca_level": 96
+ },
+ "Mouth Lead": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Funk Bass Pluck": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Soul Strings": {
+  "volume": 116,
+  "vca_level": 96
+ },
+ "Neo Soul Pad": {
+  "volume": 101,
+  "vca_level": 96
+ },
+ "Velvet Rhodes": {
+  "volume": 109,
+  "vca_level": 96
+ },
+ "Quiet Storm Bell": {
+  "volume": 115,
+  "vca_level": 96
+ },
+ "Trap Bell Lead": {
+  "volume": 127,
+  "vca_level": 117
+ },
+ "Dark Trap Pad": {
+  "volume": 124,
+  "vca_level": 96
+ },
+ "Drill Slide Sub": {
+  "volume": 127,
+  "vca_level": 123
+ },
+ "Lo-Fi Pluck": {
+  "volume": 127,
+  "vca_level": 120
+ },
+ "Dusty Choir": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Chopped Organ": {
+  "volume": 93,
+  "vca_level": 96
+ },
+ "Wobble Keys": {
+  "volume": 126,
+  "vca_level": 96
+ },
+ "Smooth Sub Glide": {
+  "volume": 127,
+  "vca_level": 122
+ },
+ "Deep House Chord": {
+  "volume": 125,
+  "vca_level": 96
+ },
+ "Organ House Bass": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Acid Mono Two": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Detroit Fifth Stab": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Techno Rumble": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Electro Arp": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Trance Pluck": {
+  "volume": 127,
+  "vca_level": 126
+ },
+ "Hands Up Lead": {
+  "volume": 81,
+  "vca_level": 96
+ },
+ "Italo Lead": {
+  "volume": 112,
+  "vca_level": 96
+ },
+ "Rave Organ Stab": {
+  "volume": 108,
+  "vca_level": 96
+ },
+ "Minimal Click": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Euro Bass": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Filter House Pad": {
+  "volume": 118,
+  "vca_level": 96
+ },
+ "Random Blip Arp": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Synthpop Arp": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Sync Sweep Arp": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Future Noir Pad": {
+  "volume": 119,
+  "vca_level": 96
+ },
+ "Ice Cavern": {
+  "volume": 109,
+  "vca_level": 96
+ },
+ "Dark Matter Drone": {
+  "volume": 127,
+  "vca_level": 120
+ },
+ "Shimmer Bells": {
+  "volume": 98,
+  "vca_level": 96
+ },
+ "Distant Thunder": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Siren": {
+  "volume": 103,
+  "vca_level": 96
+ },
+ "UFO Landing": {
+  "volume": 104,
+  "vca_level": 96
+ },
+ "Sub Pulse Drone": {
+  "volume": 107,
+  "vca_level": 96
+ },
+ "Arctic Wind": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Glass Harmonics": {
+  "volume": 127,
+  "vca_level": 122
+ },
+ "Slow Motion Strings": {
+  "volume": 112,
+  "vca_level": 96
+ },
+ "Haunted Music Box": {
+  "volume": 110,
+  "vca_level": 96
+ },
+ "Tape Warble Pad": {
+  "volume": 97,
+  "vca_level": 96
+ },
+ "Radar Ping": {
+  "volume": 127,
+  "vca_level": 121
+ },
+ "Computer Bleeps": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Starlight Arp": {
+  "volume": 127,
+  "vca_level": 111
+ },
+ "Chip Square Lead": {
+  "volume": 97,
+  "vca_level": 96
+ },
+ "Chip Pulse Arp": {
+  "volume": 127,
+  "vca_level": 105
+ },
+ "Chip Noise Hit": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Chip Bass": {
+  "volume": 102,
+  "vca_level": 96
+ },
+ "Arcade Laser": {
+  "volume": 127,
+  "vca_level": 127
+ },
+ "Power Up": {
+  "volume": 110,
+  "vca_level": 96
+ }
+}

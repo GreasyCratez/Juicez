@@ -19,7 +19,7 @@ ZIGARG=(); [ -x "$ZIG" ] && ZIGARG=(--zig "$ZIG")
 echo "== DSP tests (ASan/UBSan)"
 mkdir -p build/linux
 g++ -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra -Wshadow -Werror \
-    -Isrc tests/dsp_test.cpp -o build/linux/dsp_test_asan
+    -Isrc -I"$SDK/framework" tests/dsp_test.cpp -o build/linux/dsp_test_asan
 ./build/linux/dsp_test_asan > build/linux/dsp_test_asan.log || { cat build/linux/dsp_test_asan.log; exit 1; }
 echo "ok"
 

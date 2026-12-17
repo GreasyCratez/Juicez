@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Juicez: test, build and check everything with Akai's MPC Plugin SDK.
 
-    python tools/build_all.py          DSP tests, skin + previews, native build, native + arm32 + arm64, host_sim, zip
+    python tools/build_all.py          DSP tests, native build, skin + previews, native + arm32 + arm64, host_sim, zip
     python tools/build_all.py test     DSP tests only
 
-Run it with a Python that has Pillow (the skin is drawn from code). The project lives in <sdk>/plugins/Juicez; set
+Run it with a Python that has Pillow (the skin is drawn from code over the 3D plates in tools/chassis/; Blender is
+only needed to re-bake those plates, see tools/render_plates.py). The project lives in <sdk>/plugins/Juicez; set
 MPC_SDK=/path/to/mpc-plugin-builder-sdk to build it from anywhere else. Works on Windows, macOS and Linux.
 """
 import os
@@ -33,14 +34,19 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "test":
         return
     build = [sys.executable, os.path.join(SDK, "tools", "build.py"), PROJ]
-    step("skin: ui.json and the FILTER, DCO and PLAY panels",
-         [sys.executable, os.path.join(HERE, "make_skin.py"), "--preview", os.path.join(PROJ, "docs", "skin-preview")])
-    step("native build", build + ["--target", "native"])
+    shutil.rmtree(os.path.join(PROJ, "skins"), ignore_errors=True)
+    step("native build (parameter list for the skin)", build + ["--target", "native"])
+    step("skin: the programmer (FILTER, DCO) and the front panel (PLAY)",
+         [sys.executable, os.path.join(HERE, "make_skin.py"), os.path.join(PROJ, "build", "params.json"),
+          os.path.join(PROJ, "skins"), "--preview", os.path.join(PROJ, "docs", "skin-preview")])
     step("native + arm32 + arm64, validate", build)
     ext = ".dll" if os.name == "nt" else (".dylib" if sys.platform == "darwin" else ".so")
     host = os.path.join(SDK, ".sdk-tools", "host_sim" + (".exe" if os.name == "nt" else ""))
     step("host_sim (the MPC host's load sequence and quirks)",
          [host, os.path.join(PROJ, "build", "native", SLUG + ext), "test", "--wav", os.path.join(PROJ, "build", "test.wav")])
+    check = os.path.join(SDK, ".sdk-tools", "preset_report_check.exe" if os.name == "nt" else "preset_report_check")
+    if os.path.isfile(check):
+        step("preset report (knobs follow a program pick)", [check, os.path.join(PROJ, "build", "native", SLUG + ext)])
     shutil.rmtree(os.path.join(PROJ, "dist"), ignore_errors=True)
     step("package (dist/)", [sys.executable, os.path.join(SDK, "tools", "package.py"), PROJ,
                              "--out", os.path.join(PROJ, "dist")])

@@ -8,12 +8,17 @@
 //   DCO-1 (saw / pulse / square, 16' 8' 4') --+
 //                                             +-- SOURCE MIX -- VCF (4-pole OTA low-pass, resonance) -- HPF (4 steps)
 //   DCO-2 (saw / pulse / square / noise,   --+                   ^ cutoff + ENV (+/-) + LFO + pitch follow   |
-//          sync or metal from DCO-1, tune, fine)                                                              VCA (ENV or GATE)
+//          synced to DCO-1, or metal: DCO-2 modulates DCO-1; tune, fine)                                           VCA (ENV or GATE)
 //   pitch: key + range + bend + LFO + ENV (+/-), to both DCOs or DCO-2 only                                    |
 //                                                                                     6 voices summed -> CHORUS -> L / R
 //
-// One LFO (sine / square / random) is shared by all voices; each voice fades it in after the LFO DELAY time from its
-// own key-on. One ADSR per voice drives the DCO pitch, the VCF and (in ENV mode) the VCA, as on the original.
+// One LFO (sine / square / random) is shared by all voices (LFO SYNC Key: each voice runs its own, restarted at its
+// key-on); each voice fades it in after the LFO DELAY time from its own key-on. ENV-1 drives the DCO pitch, the VCF
+// and (in ENV mode) the VCA, as on the original. 0.3.0 adds what a modern programmer adds to the stock unit:
+//   * an LFO and an ENV switch per DCO (the real programmer's four switches), pulse width per DCO and PWM;
+//   * ENV-2, for the VCA (VCA ENV) or the PWM; key assign modes; velocity to VCF, VCA or both; LFO key sync;
+//   * two ASSIGN slots (wheel, pressure, velocity, CC 11, CC 2 -> ten destinations), chord memory;
+//   * sequencer edit operations (step entry at a cursor, nudge, rest, tie, insert, delete) for the SEQ page.
 //
 // Real-time rules: no allocation, locks or I/O in render(); every buffer is a fixed-size member. Expensive maths
 // (exp2, tan, sin) runs at control rate, once every kCtl samples per voice.
@@ -83,7 +88,48 @@ struct Settings
     int arp = 0, arpRate = 3, arpOct = 1;
     float arpGate = 80;
     int seqMode = 0, seqRate = 3;
+    // 0.3.0
+    bool d1Lfo = true, d1Env = true, d2Lfo = true, d2Env = true;
+    float d1Pw = 65, d2Pw = 65, pwm = 0;
+    int pwmSrc = 0;
+    float e2Attack = 2, e2Decay = 64, e2Sustain = 100, e2Release = 40;
+    int vcaEnv = 0, lfoSync = 0, velDest = 0, keyAssign = 0;
+    int asgSrc[2] = { 0, 0 }, asgDst[2] = { 0, 3 };
+    float asgAmt[2] = { 96, 96 };
+    bool chord = false, seqEdit = false;
+    int seqCursor = 1;
+    float seqGate = 117;
+    // 0.4.0
+    float brilliance = 64, circuitMod = 0, condition = 0;
 };
+
+// Every parameter's plain value (in parameter order) -> Settings. Shared by the plugin and the tests.
+inline Settings settingsFrom(const float* v)
+{
+    auto I = [v](int i) { return (int)std::lround(v[i]); };
+    auto B = [v](int i) { return v[i] >= 0.5f; };
+    Settings s;
+    s.volume = v[kVolume]; s.d1Range = I(kD1Range); s.d1Wave = I(kD1Wave); s.d2Range = I(kD2Range);
+    s.d2Wave = I(kD2Wave); s.xmod = I(kXMod); s.d2Tune = I(kD2Tune); s.d2Fine = v[kD2Fine];
+    s.dcoLfo = v[kDcoLfo]; s.dcoEnv = v[kDcoEnv]; s.dcoEnvPol = I(kDcoEnvPol); s.dcoModTo = I(kDcoModTo);
+    s.mix = v[kMix]; s.hpf = I(kHpf); s.cutoff = v[kCutoff]; s.reso = v[kReso]; s.vcfEnv = v[kVcfEnv];
+    s.vcfEnvPol = I(kVcfEnvPol); s.vcfLfo = v[kVcfLfo]; s.keyFollow = v[kKeyFollow]; s.vcaMode = I(kVcaMode);
+    s.vcaLevel = v[kVcaLevel]; s.attack = v[kAttack]; s.decay = v[kDecay]; s.sustain = v[kSustain]; s.release = v[kRelease];
+    s.lfoWave = I(kLfoWave); s.lfoDelay = v[kLfoDelay]; s.lfoRate = v[kLfoRate]; s.chorus = B(kChorus);
+    s.bendRange = I(kBendRange); s.modWheelDepth = v[kModWheel]; s.hold = B(kHold); s.transpose = I(kTranspose);
+    s.voiceMode = I(kVoiceMode); s.glide = v[kGlide]; s.uniDetune = v[kUniDetune]; s.drift = v[kDrift];
+    s.velocity = v[kVelocity]; s.arp = I(kArp); s.arpRate = I(kArpRate); s.arpOct = I(kArpOct); s.arpGate = v[kArpGate];
+    s.seqMode = I(kSeqMode); s.seqRate = I(kSeqRate);
+    s.d1Lfo = B(kD1Lfo); s.d1Env = B(kD1Env); s.d2Lfo = B(kD2Lfo); s.d2Env = B(kD2Env);
+    s.d1Pw = v[kD1Pw]; s.d2Pw = v[kD2Pw]; s.pwm = v[kPwmDepth]; s.pwmSrc = I(kPwmSrc);
+    s.e2Attack = v[kE2Attack]; s.e2Decay = v[kE2Decay]; s.e2Sustain = v[kE2Sustain]; s.e2Release = v[kE2Release];
+    s.vcaEnv = I(kVcaEnv); s.lfoSync = I(kLfoSync); s.velDest = I(kVelDest); s.keyAssign = I(kKeyAssign);
+    s.asgSrc[0] = I(kAsg1Src); s.asgDst[0] = I(kAsg1Dst); s.asgAmt[0] = v[kAsg1Amt];
+    s.asgSrc[1] = I(kAsg2Src); s.asgDst[1] = I(kAsg2Dst); s.asgAmt[1] = v[kAsg2Amt];
+    s.chord = B(kChord); s.seqEdit = B(kSeqEdit); s.seqCursor = I(kSeqStep); s.seqGate = v[kSeqGate];
+    s.brilliance = v[kBrilliance]; s.circuitMod = v[kCircuitMod]; s.condition = v[kCondition];
+    return s;
+}
 
 // ---- small parts ----------------------------------------------------------------------------------------------
 inline float envTimeMs(float v, float lo, float octaves) { return lo * std::exp2(v / 127.0f * octaves); }
@@ -154,13 +200,22 @@ struct Voice
     float lfoFade = 0.0f;       // 0..1 LFO DELAY fade-in
     float lfoClock = 0.0f;      // seconds since key-on
     float noiseLp = 0.0f;
-    Adsr env;
+    Adsr env, env2;
+    bool useEnv2 = false;       // the VCA follows ENV-2 (set at control rate)
+    float lfoPh = 0.0f, lfoHeld = 0.0f;   // own LFO (LFO SYNC Key)
+    float pw1 = 0.27f, pw2 = 0.27f;       // pulse widths (control rate)
+    float mixMod = 0.0f, lvlMod = 1.0f;   // ASSIGN on Mix and VCA Level (control rate)
+    // Circuit Mod: each voice's own slow wander (pitch, cutoff), smoothed random targets at control rate
+    float cmP = 0, cmC = 0, cmPT = 0, cmCT = 0, cmClock = 0;
 
-    bool active() const { return env.stage != Adsr::Idle || gateEnv > 1e-5f; }
+    bool active() const { return (useEnv2 ? env2.stage : env.stage) != Adsr::Idle || gateEnv > 1e-5f; }
+    void gateOnEnvs(bool legato) { env.gateOn(legato); env2.gateOn(legato); }
+    void gateOffEnvs() { env.gateOff(); env2.gateOff(); }
+    void killEnvs() { env.kill(); env2.kill(); }
     void reset()
     {
         note = key = -1; gate = sustained = false;
-        ph1 = ph2 = 0; s[0] = s[1] = s[2] = s[3] = 0; hpState = 0; gateEnv = 0; env.kill(); noiseLp = 0;
+        ph1 = ph2 = 0; s[0] = s[1] = s[2] = s[3] = 0; hpState = 0; gateEnv = 0; killEnvs(); noiseLp = 0;
     }
 };
 
@@ -238,6 +293,9 @@ public:
         for (int i = 0; i < kVoices; ++i) seedDrift(voices_[i], i);
         lfoPh_ = 0; lfoOut_ = 0; lfoHeld_ = 0;
         dcBlock_ = 0; dcPrev_ = 0;
+        condLp_ = hissAct_ = tiltLp_ = 0;
+        tiltA_ = 1.0f - std::exp(-2.0f * 3.14159265f * 1500.0f / fs_);
+        hissRng_.s = 0xC0FFEE11u; cmRng_.s = 0x5EED1234u;
         heldN_ = 0; arpIdx_ = -1; arpDir_ = 1; arpNote_ = -1; arpGateLeft_ = 0; stepClock_ = 0;
         seqPos_ = -1; seqKey_ = -1; seqGateLeft_ = 0; seqNotesN_ = 0;
         stepPhase_ = -1.0;
@@ -250,38 +308,166 @@ public:
     // MIDI-level input (the plugin forwards the track's events here, sample-accurate)
     void noteOn(int key, int vel)
     {
-        if (s_.seqMode == 1) { writeSeqNote(key); }
+        keyDown(key);
+        lastVel_ = vel / 127.0f;
+        // the notes this key plays: itself, or the chord memory built on it
+        int notes[kStepNotes];
+        const int n = chordNotes(key, notes);
+        if (s_.seqEdit)                                   // SEQ page, EDIT on: the key enters the step at the cursor
+        {
+            for (int i = 0; i < n; ++i) editEnter(notes[i]);
+            for (int i = 0; i < n; ++i) startNote(key, notes[i], vel / 127.0f);   // and sounds, so you hear what you enter
+            return;
+        }
+        if (s_.seqMode == 1) for (int i = 0; i < n; ++i) writeSeqNote(notes[i]);
         if (s_.seqMode == 2 && pattern_.len > 0) { seqKeyDown(key); return; }
-        if (s_.arp != 0) { arpKeyDown(key); return; }
-        startNote(key, key, vel / 127.0f);
+        if (s_.arp != 0) { for (int i = 0; i < n; ++i) arpKeyDown(notes[i]); return; }
+        for (int i = 0; i < n; ++i) startNote(key, notes[i], vel / 127.0f);
     }
     void noteOff(int key)
     {
+        keyUp(key);
+        if (s_.seqEdit) { releaseKey(key); return; }
         if (s_.seqMode == 2 && pattern_.len > 0) { seqKeyUp(key); return; }
-        if (s_.arp != 0) { arpKeyUp(key); return; }
+        if (s_.arp != 0)
+        {
+            int notes[kStepNotes];
+            const int n = chordNotes(key, notes);
+            for (int i = 0; i < n; ++i) arpKeyUp(notes[i]);
+            return;
+        }
         releaseKey(key);
     }
     void pitchBend(int v) { bend_ = clampf((float)v / 8192.0f, -1.0f, 1.0f); }
     void modWheel(int v) { wheel_ = (float)v / 127.0f; }
+    void pressure(int v) { press_ = (float)v / 127.0f; }
+    void controller(int cc, int v)
+    {
+        if (cc == 11) expr_ = (float)v / 127.0f;
+        else if (cc == 2) breath_ = (float)v / 127.0f;
+    }
     void holdPedal(bool on) { pedal_ = on; if (!holdOn()) releaseSustained(); }
     void allNotesOff()
     {
-        for (auto& v : voices_) { v.gate = false; v.sustained = false; v.env.gateOff(); }
-        heldN_ = 0; arpNote_ = -1; seqKey_ = -1; seqPos_ = -1; seqNotesN_ = 0;
+        for (auto& v : voices_) { v.gate = false; v.sustained = false; v.gateOffEnvs(); }
+        heldN_ = 0; arpNote_ = -1; seqKey_ = -1; seqPos_ = -1; seqNotesN_ = 0; downN_ = 0; monoN_ = 0;
     }
+
+    // ---- chord memory (the plugin calls learnChord when the CHORD switch turns on) ----
+    // Holding two or more keys while switching CHORD on stores them, built on the lowest; otherwise the stored chord
+    // stays. Default: a major triad.
+    bool learnChord()
+    {
+        if (downN_ < 2) return false;
+        int k[kMaxHeld];
+        std::copy(down_, down_ + downN_, k);
+        std::sort(k, k + downN_);
+        chordN_ = 0;
+        for (int i = 0; i < downN_ && chordN_ < kStepNotes; ++i)
+            if (k[i] - k[0] <= 36) chord_[chordN_++] = (int8_t)(k[i] - k[0]);
+        ++patternVersion_;
+        return true;
+    }
+    int chordSize() const { return chordN_; }
+    int chordOffset(int i) const { return chord_[std::clamp(i, 0, kStepNotes - 1)]; }
+    void setChord(const int8_t* offs, int n)
+    {
+        chordN_ = std::clamp(n, 1, kStepNotes);
+        for (int i = 0; i < chordN_; ++i) chord_[i] = (int8_t)std::clamp((int)offs[i], 0, 36);
+        chord_[0] = 0;
+    }
+
+    // ---- sequencer editor (SEQ page). Steps are 0-based here; the cursor parameter is 1-based. ----
+    // A cursor past the last step is the append position.
+    void stepNudge(int i, int semis)
+    {
+        editIdx_ = -1;                                      // an edit ends a chord being entered
+        if (i < 0 || i >= pattern_.len) return;
+        Step& st = pattern_.steps[i];
+        if (st.tie || st.n == 0) return;
+        for (int k = 0; k < st.n; ++k)
+        {
+            const int v = (int)st.notes[k] + semis;
+            if (v < 0 || v > 127) return;                       // the whole chord moves, or nothing does
+        }
+        for (int k = 0; k < st.n; ++k) st.notes[k] = (uint8_t)((int)st.notes[k] + semis);
+        ++patternVersion_;
+    }
+    // A step picked past the end of the pattern: the steps between become rests, up to one strip of sixteen. Further
+    // out the edit lands at the end of the pattern instead. Returns the step to write.
+    int padTo(int i)
+    {
+        if (i <= pattern_.len) return i;
+        if (i >= kMaxSteps || i - pattern_.len > 16) return pattern_.len;
+        while (pattern_.len < i) pattern_.steps[pattern_.len++] = Step();
+        return i;
+    }
+    void stepRest(int i)
+    {
+        editIdx_ = -1;                                      // an edit ends a chord being entered
+        if (i >= 0) i = padTo(i);
+        if (i < 0 || i > pattern_.len || i >= kMaxSteps) return;
+        pattern_.steps[i] = Step();
+        if (i == pattern_.len) ++pattern_.len;
+        ++patternVersion_;
+    }
+    void stepTie(int i)
+    {
+        editIdx_ = -1;                                      // an edit ends a chord being entered
+        if (i > 0) i = padTo(i);
+        if (i <= 0 || i > pattern_.len || i >= kMaxSteps) return;   // the first step has nothing to hold
+        Step st; st.tie = true;
+        pattern_.steps[i] = st;
+        if (i == pattern_.len) ++pattern_.len;
+        ++patternVersion_;
+    }
+    void stepInsert(int i)                                         // a copy of the step at the cursor (a rest at the end)
+    {
+        editIdx_ = -1;                                      // an edit ends a chord being entered
+        if (i < 0 || i > pattern_.len || pattern_.len >= kMaxSteps) return;
+        const Step copy = i < pattern_.len ? pattern_.steps[i] : Step();
+        for (int k = pattern_.len; k > i; --k) pattern_.steps[k] = pattern_.steps[k - 1];
+        pattern_.steps[i] = copy;
+        ++pattern_.len;
+        if (i == 0) pattern_.steps[0].tie = false;
+        ++patternVersion_;
+    }
+    void stepDelete(int i)
+    {
+        editIdx_ = -1;                                      // an edit ends a chord being entered
+        if (i < 0 || i >= pattern_.len) return;
+        for (int k = i; k < pattern_.len - 1; ++k) pattern_.steps[k] = pattern_.steps[k + 1];
+        --pattern_.len;
+        if (pattern_.len > 0 && pattern_.steps[0].tie) pattern_.steps[0] = Step();
+        if (seqPos_ >= pattern_.len) seqPos_ = -1;
+        ++patternVersion_;
+    }
+    // Step entry: the first key of a chord replaces the step at the cursor; keys within 40 ms join it.
+    // takeEditAdvance() tells the plugin to move its cursor on by one (it owns the cursor parameter).
+    int takeEditAdvance() { const int a = editAdvance_; editAdvance_ = 0; return a; }
+    int lastEditStep() const { return editIdx_; }
+    uint32_t patternVersion() const { return patternVersion_; }
+    int seqPlayStep() const { return (s_.seqMode == 2 && seqKey_ >= 0) ? seqPos_ : -1; }
     // called by the plugin when the Hold switch changes (the pedal and the switch are or'ed)
     void holdChanged() { if (!holdOn()) { releaseSustained(); if (s_.arp != 0) arpPrune(); } }
 
     // sequencer editing (Write mode)
-    void clearPattern() { pattern_.len = 0; writeChordAt_ = -1000000; }
-    void writeRest() { if (pattern_.len < kMaxSteps) { pattern_.steps[pattern_.len] = Step(); ++pattern_.len; } writeChordAt_ = -1000000; }
+    void clearPattern() { pattern_.len = 0; writeChordAt_ = -1000000; ++patternVersion_; }
+    void writeRest()
+    {
+        if (pattern_.len < kMaxSteps) { pattern_.steps[pattern_.len] = Step(); ++pattern_.len; }
+        writeChordAt_ = -1000000; ++patternVersion_;
+    }
     void writeTie()
     {
         if (pattern_.len < kMaxSteps && pattern_.len > 0) { Step st; st.tie = true; pattern_.steps[pattern_.len++] = st; }
-        writeChordAt_ = -1000000;
+        writeChordAt_ = -1000000; ++patternVersion_;
     }
     const Pattern& pattern() const { return pattern_; }
-    void setPattern(const Pattern& p) { pattern_ = p; pattern_.len = std::clamp(pattern_.len, 0, kMaxSteps); }
+    void setPattern(const Pattern& p)
+    {
+        pattern_ = p; pattern_.len = std::clamp(pattern_.len, 0, kMaxSteps); seqPos_ = -1; ++patternVersion_;
+    }
 
     // transport for arp / seq timing
     void setTransport(bool playing, double ppq, double bpm)
@@ -317,6 +503,7 @@ public:
             dcPrev_ = x; dcBlock_ = y;
             mono_[i] = y;
         }
+        outputStage(mono_, n);
         chorus_.process(mono_, outL, outR, n, s_.chorus);
         for (int i = 0; i < n; ++i)
         {
@@ -330,18 +517,125 @@ private:
 
     bool holdOn() const { return pedal_ || s_.hold; }
 
+    // ---- 0.4.0 output stage, on the mono sum before the chorus ----
+    // Condition (0 = a new unit): the worn output of an old one. The top end closes (one pole, 20 kHz down to 5 kHz),
+    // the stage drives into a soft clip (level held about the same), and a little hiss rises while notes sound.
+    // Brilliance (centre = flat): the front panel's tone control, a tilt about 1.5 kHz, +/-10 dB treble, -/+2 dB bass.
+    void outputStage(float* x, int n)
+    {
+        const float c = s_.condition / 127.0f;
+        const float b = clampf((s_.brilliance - 64.0f) / 63.0f, -1.0f, 1.0f);
+        const float gh = std::pow(10.0f, b * 0.5f), gl = std::pow(10.0f, -b * 0.1f);
+        const float drive = 1.0f + 3.0f * c * c, makeup = (1.0f + 0.55f * c * c) / drive;
+        const float lpA = 1.0f - std::exp(-2.0f * 3.14159265f * std::min(20000.0f * std::exp2(-2.0f * c), 0.45f * fs_) / fs_);
+        const float hiss = 0.0022f * c * c;
+        bool any = false;
+        for (const auto& v : voices_) any |= v.active();
+        const float actT = any ? 1.0f : 0.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            float y = x[i];
+            if (c > 0.0f)
+            {
+                y = fastTanh(y * drive) * makeup;
+                condLp_ += (y - condLp_) * lpA;
+                y = condLp_;
+                hissAct_ += (actT - hissAct_) * 0.0002f;
+                y += hiss * hissAct_ * hissRng_.next();
+            }
+            else { condLp_ = y; hissAct_ = 0.0f; }
+            tiltLp_ += (y - tiltLp_) * tiltA_;
+            x[i] = tiltLp_ * gl + (y - tiltLp_) * gh;
+        }
+    }
+
     void seedDrift(Voice& v, int i)
     {
         Rng r; r.s = 0x9E3779B9u * (uint32_t)(i + 1) + 77u;
         v.driftPitch = r.next(); v.driftCut = r.next(); v.driftTime = r.next();
     }
 
-    // ---- voice assignment ----
-    Voice* findVoice(int key)
+    // ---- held keys (for chord learning) ----
+    int down_[kMaxHeld] = {};
+    int downN_ = 0;
+    void keyDown(int key)
     {
-        // a voice already on this key is reused (same as pressing it again on the original)
-        for (auto& v : voices_) if (v.key == key && v.active()) return &v;
+        for (int i = 0; i < downN_; ++i) if (down_[i] == key) return;
+        if (downN_ < kMaxHeld) down_[downN_++] = key;
+    }
+    void keyUp(int key)
+    {
+        for (int i = 0; i < downN_; ++i)
+            if (down_[i] == key) { std::copy(down_ + i + 1, down_ + downN_, down_ + i); --downN_; return; }
+    }
+
+    // ---- chord memory ----
+    int8_t chord_[kStepNotes] = { 0, 4, 7, 0, 0, 0 };
+    int chordN_ = 3;
+    int chordNotes(int key, int* out) const
+    {
+        if (!s_.chord) { out[0] = key; return 1; }
+        int n = 0;
+        for (int i = 0; i < chordN_; ++i)
+        {
+            const int k = key + chord_[i];
+            if (k >= 0 && k <= 127) out[n++] = k;
+        }
+        if (n == 0) { out[0] = key; n = 1; }
+        return n;
+    }
+
+    // ---- step entry (SEQ page) ----
+    int editIdx_ = -1, editAdvance_ = 0;
+    int64_t editAt_ = -1000000;
+    uint32_t patternVersion_ = 1;
+    void editEnter(int note)
+    {
+        const bool sameChord = editIdx_ >= 0 && editIdx_ < pattern_.len && sampleNow_ - editAt_ < (int64_t)(0.040f * fs_);
+        if (sameChord)
+        {
+            Step& st = pattern_.steps[editIdx_];
+            for (int k = 0; k < st.n; ++k) if (st.notes[k] == note) return;
+            if (!st.tie && st.n < kStepNotes) { st.notes[st.n++] = (uint8_t)note; ++patternVersion_; }
+            return;
+        }
+        int i = std::clamp(s_.seqCursor - 1, 0, kMaxSteps - 1);
+        i = padTo(i);
+        if (i >= kMaxSteps) return;
+        Step st; st.n = 1; st.notes[0] = (uint8_t)note;
+        pattern_.steps[i] = st;
+        if (i == pattern_.len) ++pattern_.len;
+        editIdx_ = i; editAt_ = sampleNow_; ++editAdvance_; ++patternVersion_;
+    }
+
+    // ---- voice assignment ----
+    // Poly 1: the voice released longest ago (the original's normal mode). Rotary: the next voice in turn, so a
+    // release tail keeps ringing. Poly 2: always the lowest free voice, so a repeated note reuses the same voice.
+    int rotor_ = 0;
+    Voice* findVoice(int key, int note)
+    {
+        // a voice already on this key and note is reused (same as pressing it again on the original); Rotary only
+        // reuses one whose key is still down
+        for (auto& v : voices_)
+            if (v.key == key && v.note == note && (s_.keyAssign == 1 ? v.gate : v.active())) return &v;
         Voice* best = nullptr;
+        if (s_.keyAssign == 1)
+        {
+            for (int k = 0; k < kVoices; ++k)
+            {
+                Voice& v = voices_[(rotor_ + k) % kVoices];
+                if (!v.gate) { rotor_ = (rotor_ + k + 1) % kVoices; return &v; }
+            }
+            Voice& v = voices_[rotor_];
+            rotor_ = (rotor_ + 1) % kVoices;
+            return &v;
+        }
+        if (s_.keyAssign == 2)
+        {
+            for (auto& v : voices_) if (!v.gate) return &v;        // the lowest voice whose key is up, tail or not
+            for (auto& v : voices_) if (best == nullptr || v.age < best->age) best = &v;
+            return best;
+        }
         for (auto& v : voices_)       // free voice, the one released longest ago
             if (!v.active() && (best == nullptr || v.age < best->age)) best = &v;
         if (best) return best;
@@ -360,9 +654,23 @@ private:
         v.target = (float)note;
         v.detune = detune;
         if (!wasActive || s_.glide <= 0.0f) v.pitch = (from >= 0.0f && s_.glide > 0.0f) ? from : (float)note;
-        if (!legato) { v.lfoClock = 0.0f; v.lfoFade = s_.lfoDelay > 0 ? 0.0f : 1.0f; }
-        if (!wasActive) { v.ph1 = 0.0f; v.ph2 = 0.0f; }   // DCOs restart in phase, as digitally reset oscillators do
-        v.env.gateOn(legato);
+        if (!legato)
+        {
+            v.lfoClock = 0.0f; v.lfoFade = s_.lfoDelay > 0 ? 0.0f : 1.0f;
+            if (s_.lfoSync == 1) { v.lfoPh = 0.0f; v.lfoHeld = lfoRng_.next(); }
+        }
+        // The original's DCOs are free-running counters: a key-on does not reset them, so every note starts at a
+        // different point of each cycle and DCO-1/DCO-2 meet at a different phase each time. A fresh voice gets a
+        // random phase (no click: its envelope starts from zero); a voice that is still sounding keeps its own.
+        if (!wasActive)
+        {
+            v.ph1 = 0.5f + 0.5f * phaseRng_.next();
+            v.ph2 = 0.5f + 0.5f * phaseRng_.next();
+            if (v.ph1 >= 1.0f) v.ph1 = 0.0f;
+            if (v.ph2 >= 1.0f) v.ph2 = 0.0f;
+        }
+        v.useEnv2 = s_.vcaEnv == 1 && s_.vcaMode == 0;
+        v.gateOnEnvs(legato);
         lastPitch_ = (float)note;
     }
 
@@ -386,11 +694,11 @@ private:
         {
             const bool legato = voices_[0].gate;
             triggerVoice(voices_[0], key, note, vel, 0.0f, legato, lastPitch_);
-            for (int i = 1; i < kVoices; ++i) if (voices_[i].active()) voices_[i].env.gateOff();
+            for (int i = 1; i < kVoices; ++i) if (voices_[i].active()) voices_[i].gateOffEnvs();
             pushMono(key);
             return;
         }
-        Voice* v = findVoice(key);
+        Voice* v = findVoice(key, note);
         if (v) triggerVoice(*v, key, note, vel, 0.0f, false, lastPitch_);
     }
 
@@ -427,13 +735,13 @@ private:
             if (v.key == key && v.gate)
             {
                 if (hold) { v.sustained = true; continue; }
-                v.gate = false; v.env.gateOff();
+                v.gate = false; v.gateOffEnvs();
             }
     }
     void releaseSustained()
     {
         for (auto& v : voices_)
-            if (v.sustained) { v.sustained = false; v.gate = false; v.env.gateOff(); }
+            if (v.sustained) { v.sustained = false; v.gate = false; v.gateOffEnvs(); }
         if (s_.voiceMode != 0) monoN_ = 0;
     }
 
@@ -504,13 +812,14 @@ private:
         if (sameChord)
         {
             Step& st = pattern_.steps[pattern_.len - 1];
-            if (!st.tie && st.n < kStepNotes) st.notes[st.n++] = (uint8_t)key;
+            if (!st.tie && st.n < kStepNotes) { st.notes[st.n++] = (uint8_t)key; ++patternVersion_; }
             return;
         }
         if (pattern_.len >= kMaxSteps) return;
         Step st; st.n = 1; st.notes[0] = (uint8_t)key;
         pattern_.steps[pattern_.len++] = st;
         writeChordAt_ = sampleNow_;
+        ++patternVersion_;
     }
     void seqKeyDown(int key)
     {
@@ -544,7 +853,7 @@ private:
             seqNotes_[i] = note;
         }
         seqNotesN_ = st.n;
-        seqGateLeft_ = (int)(stepSamples() * 0.92f);
+        seqGateLeft_ = std::max(1, (int)(stepSamples() * clampf(s_.seqGate / 127.0f, 0.05f, 1.0f)));
     }
 
     // ---- shared clock for arp and sequencer ----
@@ -616,15 +925,16 @@ private:
     float mono_[4096] = {};
     uint32_t ageCounter_ = 0;
     float lastPitch_ = -1.0f;
-    float bend_ = 0.0f, wheel_ = 0.0f;
+    float bend_ = 0.0f, wheel_ = 0.0f, press_ = 0.0f, expr_ = 0.0f, breath_ = 0.0f, lastVel_ = 0.8f;
     bool pedal_ = false;
     float lfoPh_ = 0, lfoOut_ = 0, lfoHeld_ = 0;
-    Rng lfoRng_, noiseRng_;
+    Rng lfoRng_, noiseRng_, phaseRng_;
     float dcBlock_ = 0, dcPrev_ = 0;
+    float condLp_ = 0, hissAct_ = 0, tiltLp_ = 0, tiltA_ = 0.2f;   // output stage (0.4.0)
+    Rng hissRng_, cmRng_;
     float hpA_ = 0.0f;
     int hpFor_ = -1;
     float glideCoef_ = 1.0f;
-    float pw_[3] = { 0.5f, 0.27f, 0.5f };   // Saw (unused), Pulse (narrow), Square
 
     void hpCoefFor(int pos)
     {
@@ -640,29 +950,69 @@ private:
         const float d = envTimeMs(s_.decay, 3.0f, 11.7f);    // 3 ms .. 10 s
         const float r = envTimeMs(s_.release, 3.0f, 11.7f);
         const float sus = s_.sustain / 127.0f;
+        const float a2 = envTimeMs(s_.e2Attack, 1.0f, 12.0f);
+        const float d2 = envTimeMs(s_.e2Decay, 3.0f, 11.7f);
+        const float r2 = envTimeMs(s_.e2Release, 3.0f, 11.7f);
+        const float sus2 = s_.e2Sustain / 127.0f;
+        const bool env2Amp = s_.vcaEnv == 1 && s_.vcaMode == 0;
         for (auto& v : voices_)
         {
             const float t = 1.0f + 0.12f * (s_.drift / 127.0f) * v.driftTime;
             v.env.set(fs_, a * t, d * t, sus, r * t);
+            v.env2.set(fs_, a2 * t, d2 * t, sus2, r2 * t);
+            // switching the VCA's envelope only takes effect for sounding voices whose new envelope is running
+            if (v.useEnv2 != env2Amp && (env2Amp ? v.env2.stage : v.env.stage) != Adsr::Idle) v.useEnv2 = env2Amp;
+            else if (!v.active()) v.useEnv2 = env2Amp;
         }
         const float gMs = s_.glide <= 0 ? 0.0f : envTimeMs(s_.glide, 4.0f, 9.0f);   // 4 ms .. 2 s
         glideCoef_ = gMs <= 0 ? 1.0f : 1.0f - std::exp(-(float)kCtl / (gMs * 0.001f * fs_ / 3.0f));
     }
 
+    // ASSIGN: the value (0..1) of a performance source for one voice
+    float asgSource(int src, const Voice& v) const
+    {
+        switch (src)
+        {
+            case 1: return wheel_;
+            case 2: return press_;
+            case 3: return v.vel;
+            case 4: return expr_;
+            case 5: return breath_;
+            default: return 0.0f;
+        }
+    }
+    // the summed ASSIGN amount (-1..1 per slot) reaching destination dst for this voice
+    float asg(int dst, const Voice& v) const
+    {
+        float m = 0.0f;
+        for (int k = 0; k < 2; ++k)
+            if (s_.asgSrc[k] != 0 && s_.asgDst[k] == dst)
+                m += asgSource(s_.asgSrc[k], v) * clampf((s_.asgAmt[k] - 64.0f) / 63.0f, -1.0f, 1.0f);
+        return m;
+    }
+
+    static float lfoShape(int wave, float ph, float held)
+    {
+        switch (wave)
+        {
+            case 0: return std::sin(ph * 6.2831853f);
+            case 1: return ph < 0.5f ? 1.0f : -1.0f;
+            default: return held;
+        }
+    }
+
     void controlTick(int m)
     {
-        // the one LFO
-        const float hz = 0.06f * std::exp2(s_.lfoRate / 127.0f * 8.6f);          // 0.06 .. 23 Hz
+        // the one LFO (ASSIGN LFO Rate follows the last velocity when velocity is its source)
+        Voice proxy; proxy.vel = lastVel_;
+        const float rateOct = asg(9, proxy) * 3.0f;
+        const float hz = 0.06f * std::exp2(s_.lfoRate / 127.0f * 8.6f + rateOct);   // 0.06 .. 23 Hz
         lfoPh_ += hz * (float)m / fs_;
         bool wrapped = false;
         while (lfoPh_ >= 1.0f) { lfoPh_ -= 1.0f; wrapped = true; }
         if (wrapped) lfoHeld_ = lfoRng_.next();
-        switch (s_.lfoWave)
-        {
-            case 0: lfoOut_ = std::sin(lfoPh_ * 6.2831853f); break;
-            case 1: lfoOut_ = lfoPh_ < 0.5f ? 1.0f : -1.0f; break;
-            default: lfoOut_ = lfoHeld_; break;
-        }
+        lfoOut_ = lfoShape(s_.lfoWave, lfoPh_, lfoHeld_);
+        const bool keySync = s_.lfoSync == 1;
         const float dt = (float)m / fs_;
         const float delayS = (s_.lfoDelay / 127.0f) * (s_.lfoDelay / 127.0f) * 4.0f;
 
@@ -674,15 +1024,22 @@ private:
         static const float rangeSemi[3] = { -12.0f, 0.0f, 12.0f };
         const float r1 = rangeSemi[std::clamp(s_.d1Range, 0, 2)];
         const float r2 = rangeSemi[std::clamp(s_.d2Range, 0, 2)] + (float)s_.d2Tune + fine;
+        // the programmer's four switches; DCO MOD TO "DCO-2" (0.1/0.2 patches) still turns DCO-1's off
+        const bool both = s_.dcoModTo == 0;
+        const bool l1 = s_.d1Lfo && both, e1 = s_.d1Env && both, l2 = s_.d2Lfo, e2 = s_.d2Env;
         const float driftAmt = s_.drift / 127.0f;
         const float cutOct = s_.cutoff / 127.0f * 10.2f;                                   // 16 Hz .. 19 kHz
-        const float envOct = (s_.vcfEnv / 127.0f) * 9.0f * (s_.vcfEnvPol ? -1.0f : 1.0f);
-        const float lfoOct = (s_.vcfLfo / 127.0f) * (s_.vcfLfo / 127.0f) * 4.0f;
+        const float envOct0 = (s_.vcfEnv / 127.0f) * 9.0f * (s_.vcfEnvPol ? -1.0f : 1.0f);
+        const float lfoOct0 = (s_.vcfLfo / 127.0f) * (s_.vcfLfo / 127.0f) * 4.0f;
         const float kf = s_.keyFollow / 127.0f * 1.1f;
-        const float velOct = s_.velocity / 127.0f * 2.5f;
-        const float res = s_.reso / 127.0f;
-        const float k = res * 4.15f;                                                      // self-oscillates at the top
+        const bool velVcf = s_.velDest != 2;
+        const float velOct = velVcf ? s_.velocity / 127.0f * 2.5f : 0.0f;
         const float nyq = 0.45f * fs_;
+        const float pwBase1 = 0.5f - (s_.d1Pw / 127.0f) * 0.45f, pwBase2 = 0.5f - (s_.d2Pw / 127.0f) * 0.45f;
+        const float pwmAmt = (s_.pwm / 127.0f) * 0.42f;
+        const bool anyAsg = s_.asgSrc[0] != 0 || s_.asgSrc[1] != 0;
+        const float cmAmt = s_.circuitMod / 127.0f;                                         // up to +/-16 cents, +/-0.35 oct
+        const float cmGlide = 1.0f - std::exp(-dt / 0.12f);
 
         for (auto& v : voices_)
         {
@@ -690,23 +1047,58 @@ private:
             v.lfoClock += dt;
             if (delayS <= 0.0f) v.lfoFade = 1.0f;
             else v.lfoFade = clampf((v.lfoClock - 0.5f * delayS) / (0.5f * delayS), 0.0f, 1.0f);
-            const float lfo = lfoOut_ * v.lfoFade;
+            float raw = lfoOut_;
+            if (keySync)
+            {
+                v.lfoPh += hz * dt;
+                bool w = false;
+                while (v.lfoPh >= 1.0f) { v.lfoPh -= 1.0f; w = true; }
+                if (w) v.lfoHeld = lfoRng_.next();
+                raw = lfoShape(s_.lfoWave, v.lfoPh, v.lfoHeld);
+            }
+            const float lfo = raw * v.lfoFade;
+            // ASSIGN, per voice (velocity differs per voice)
+            float aCut = 0, aRes = 0, aEnv = 0, aVlfo = 0, aVib = 0, aP2 = 0, aMix = 0, aPwm = 0, aLvl = 0;
+            if (anyAsg)
+            {
+                aCut = asg(0, v); aRes = asg(1, v); aEnv = asg(2, v); aVlfo = asg(3, v); aVib = asg(4, v);
+                aP2 = asg(5, v); aMix = asg(6, v); aPwm = asg(7, v); aLvl = asg(8, v);
+            }
             v.pitch += (v.target + v.detune - v.pitch) * glideCoef_;
+            // Circuit Mod: a fresh random target every 0.15-0.6 s, glided to, so each voice wanders on its own
+            v.cmClock -= dt;
+            if (v.cmClock <= 0.0f)
+            {
+                v.cmPT = cmRng_.next(); v.cmCT = cmRng_.next();
+                v.cmClock = 0.375f + 0.225f * cmRng_.next();
+            }
+            v.cmP += (v.cmPT - v.cmP) * cmGlide; v.cmC += (v.cmCT - v.cmC) * cmGlide;
             const float e = v.env.out;
-            const float base = v.pitch + bendSemis + (dcoLfo * lfo) + wheelVib * lfoOut_ + v.driftPitch * driftAmt * 0.04f;
-            const float envP = dcoEnv * e;
-            const float p1 = base + r1 + (s_.dcoModTo == 0 ? envP : 0.0f) - (s_.dcoModTo == 1 ? dcoLfo * lfo : 0.0f);
-            const float p2 = base + r2 + envP;
+            const float base = v.pitch + bendSemis + wheelVib * raw + aVib * raw + v.driftPitch * driftAmt * 0.04f
+                               + v.cmP * cmAmt * 0.16f;
+            const float lfoP = dcoLfo * lfo, envP = dcoEnv * e;
+            const float p1 = base + r1 + (l1 ? lfoP : 0.0f) + (e1 ? envP : 0.0f);
+            const float p2 = base + r2 + (l2 ? lfoP : 0.0f) + (e2 ? envP : 0.0f) + aP2 * 12.0f;
             v.inc1 = std::min(0.45f, 8.1757989f * std::exp2(p1 / 12.0f) / fs_);
             v.inc2 = std::min(0.45f, 8.1757989f * std::exp2(p2 / 12.0f) / fs_);
+            // pulse width: the knob, then PWM from the LFO (bipolar) or an envelope, then ASSIGN
+            const float pm = s_.pwmSrc == 0 ? lfo : (s_.pwmSrc == 1 ? e : v.env2.out);
+            const float dpw = pwmAmt * pm + aPwm * 0.4f;
+            v.pw1 = clampf((s_.d1Wave == 2 ? 0.5f : pwBase1) - dpw, 0.04f, 0.96f);
+            v.pw2 = clampf((s_.d2Wave == 2 ? 0.5f : pwBase2) - dpw, 0.04f, 0.96f);
+            v.mixMod = aMix * 0.5f;
+            v.lvlMod = clampf(1.0f + aLvl, 0.0f, 2.0f);
             const float velAmt = velOct * (v.vel - 0.75f);
+            const float envOct = envOct0 * clampf(1.0f + aEnv, 0.0f, 2.0f);
+            const float lfoOct = lfoOct0 + aVlfo * 3.0f;
             const float oct = cutOct + envOct * e + lfoOct * lfo + kf * (v.pitch - 60.0f) / 12.0f + velAmt
-                              + v.driftCut * driftAmt * 0.25f;
+                              + v.driftCut * driftAmt * 0.25f + v.cmC * cmAmt * 0.35f + aCut * 5.0f;
             float fc = 16.0f * std::exp2(oct);
             fc = clampf(fc, 10.0f, nyq);
             const float g = std::tan(3.14159265f * fc / fs_);
             v.G = g / (1.0f + g);
-            v.k = k;
+            const float res = clampf(s_.reso / 127.0f + aRes * 0.5f, 0.0f, 1.0f);
+            v.k = res * 4.15f;                                                            // self-oscillates at the top
             v.gComp = 1.0f + 0.55f * res;
         }
     }
@@ -714,14 +1106,15 @@ private:
     void renderVoice(Voice& v, float* out, int m)
     {
         const int w1 = s_.d1Wave, w2 = s_.d2Wave, xm = s_.xmod;
-        const float mix = s_.mix / 127.0f;
+        const float mix = clampf(s_.mix / 127.0f + v.mixMod, 0.0f, 1.0f);
         const float g1 = std::cos(mix * 1.5707963f), g2 = std::sin(mix * 1.5707963f);
-        const float lvl = (s_.vcaLevel / 127.0f) * (s_.vcaLevel / 127.0f) * 2.2f;
-        const float velGain = 1.0f - (s_.velocity / 127.0f) * (1.0f - v.vel) * 0.85f;
+        const float lvl = (s_.vcaLevel / 127.0f) * (s_.vcaLevel / 127.0f) * 2.2f * v.lvlMod;
+        const float velGain = s_.velDest == 1 ? 1.0f : 1.0f - (s_.velocity / 127.0f) * (1.0f - v.vel) * 0.85f;
         const bool gateMode = s_.vcaMode == 1;
         const float gA = 1.0f - std::exp(-1.0f / (0.003f * fs_));
         const float G = v.G, k = v.k, beta = 1.0f - G;
         const float G2 = G * G, G3 = G2 * G, G4 = G3 * G;
+        const float pw1 = v.pw1, pw2 = v.pw2;
         for (int i = 0; i < m; ++i)
         {
             // ---- DCO-1 (master) ----
@@ -730,7 +1123,7 @@ private:
             bool reset = false;
             float resetFrac = 0.0f;
             if (v.ph1 >= 1.0f) { v.ph1 -= 1.0f; reset = true; resetFrac = v.ph1 / dt1; }
-            float o1 = osc(w1, v.ph1, dt1);
+            float o1 = osc(w1, v.ph1, dt1, pw1);
             // ---- DCO-2 ----
             float o2;
             if (w2 == 3)
@@ -745,14 +1138,17 @@ private:
                 if (xm == 1 && reset)
                 {
                     // hard sync: DCO-2 restarts with DCO-1; half a BLEP smooths the jump
-                    const float before = naive(w2, v.ph2);
+                    const float before = naive(w2, v.ph2, pw2);
                     v.ph2 = resetFrac * dt2;
-                    const float after = naive(w2, v.ph2);
+                    const float after = naive(w2, v.ph2, pw2);
                     o2 = after + 0.5f * (after - before) * polyBlep(v.ph2, dt2);
                 }
-                else o2 = osc(w2, v.ph2, dt2);
-                if (xm == 2) o2 = o2 * o1 * 1.25f;          // metal: DCO-2 rides DCO-1 (ring-type products)
+                else o2 = osc(w2, v.ph2, dt2, pw2);
             }
+            // metal: DCO-2's output modulates DCO-1 (the owner's manual: "by controlling the DCO-1 with the output
+            // signal from the DCO-2"). Amplitude modulation, so DCO-1's own pitch stays audible beside the
+            // ring-type sum and difference tones; the mix knob still sets DCO-1 (metal) against DCO-2 (plain).
+            if (xm == 2) o1 = (o1 + o1 * o2) * 0.62f;
             const float src = o1 * g1 + o2 * g2;
             // ---- VCF: 4-pole OTA cascade with saturating feedback (zero-delay solved, then the tanh) ----
             const float S = G3 * beta * v.s[0] + G2 * beta * v.s[1] + G * beta * v.s[2] + beta * v.s[3];
@@ -771,36 +1167,38 @@ private:
             v.hpState = y + hpA_ * (v.hpState - y);
             // ---- VCA ----
             const float e = v.env.tick();
+            const float e2 = v.env2.tick();
             float amp;
             if (gateMode)
             {
                 v.gateEnv += ((v.gate ? 1.0f : 0.0f) - v.gateEnv) * gA;
                 amp = v.gateEnv;
-                if (!v.gate && v.gateEnv < 1e-5f) { v.gateEnv = 0.0f; v.env.kill(); }
+                if (!v.gate && v.gateEnv < 1e-5f) { v.gateEnv = 0.0f; v.killEnvs(); }
             }
             else
             {
-                amp = e;
+                amp = v.useEnv2 ? e2 : e;
                 v.gateEnv = 0.0f;
             }
             out[i] += hp * amp * lvl * velGain;
         }
     }
 
-    float naive(int w, float ph) const
+    // the same re-centred waveforms as osc(), without the BLEP (the sync path adds its own). 0.3.0 left the pulse's
+    // centring out here, so every sync reset put a one-sample spike of (2 * width - 1) into DCO-2's pulse and square.
+    static float naive(int w, float ph, float pw)
     {
         if (w == 0) return 2.0f * ph - 1.0f;
-        return ph < pw_[w] ? 1.0f : -1.0f;
+        return (ph < pw ? 1.0f : -1.0f) - (2.0f * pw - 1.0f);
     }
-    float osc(int w, float ph, float dt) const
+    static float osc(int w, float ph, float dt, float pw)
     {
         if (w == 0) return 2.0f * ph - 1.0f - polyBlep(ph, dt);
-        const float pw = pw_[w];
         float y = ph < pw ? 1.0f : -1.0f;
         y += polyBlep(ph, dt);
         float t2 = ph - pw; if (t2 < 0.0f) t2 += 1.0f;
         y -= polyBlep(t2, dt);
-        return w == 1 ? y + (2.0f * pw - 1.0f) : y;      // the narrow pulse is re-centred
+        return y - (2.0f * pw - 1.0f);   // re-centred: no DC at any width (0.2.0 added it instead: fixed in 0.3.0)
     }
 };
 

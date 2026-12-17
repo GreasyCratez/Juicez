@@ -28,7 +28,7 @@ def main():
     for name in TESTS:
         exe = os.path.join(PROJ, "build", name + (".exe" if os.name == "nt" else ""))
         subprocess.check_call(cxx + ["-std=c++17", "-O2", "-Wall", "-Wextra", "-Wshadow", "-Werror",
-                                     "-I" + os.path.join(PROJ, "src"), os.path.join(PROJ, "tests", name + ".cpp"),
+                                     "-I" + os.path.join(PROJ, "src"), "-I" + os.path.join(SDK, "framework"), os.path.join(PROJ, "tests", name + ".cpp"),
                                      "-o", exe])
         r = subprocess.call([exe])
         if r:
