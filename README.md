@@ -1,5 +1,7 @@
 # Juicez for MPC
 
+![Juicez](docs/screenshots/juicez.png)
+
 Juicez is a six-voice polysynth for Akai MPC standalones, in the style of the Roland JX-3P from 1983.
 
 * Two DCOs per voice. DCO-1 plays saw, pulse or square at 16', 8' or 4'. DCO-2 adds noise, a tune of ±12 semitones,
@@ -282,7 +284,7 @@ compared side by side with a JX-3P.
 
 ## Tested on
 
-From [tested.json](tested.json): 0.6.0 was tested on the MPC Key 61 (MPC OS 3.11.0.12) on 2026-12-17. Every build passes the SDK's validator and its MPC host
+From [tested.json](tested.json): 0.6.0 was tested on the MPC Key 61 (MPC OS 3.11.0.12) on 2026-12-17. 0.6.1 only adds the Sounds mode tile and Track Edit icon to 0.6.0 and has not been on an MPC itself. Every build passes the SDK's validator and its MPC host
 simulator, and the tests in this repo.
 
 ## Build from source
@@ -316,6 +318,8 @@ from code. Its fonts, Barlow Semi Condensed and Archivo Black, use the SIL Open 
 Built with Akai's MPC Plugin SDK.
 
 ## Changes
+
+* **0.6.1** Sounds mode tile and Track Edit icon added. Sound, parameters and Q-Links unchanged.
 
 * **0.6.0** 70 more programs (150): eighties poly, hip-hop / R&B / soul, house / techno / trance, cinematic and
   ambient effects, and game sounds. The PATCH page's keys A to H now all hold factory programs (1-128); 129-150
