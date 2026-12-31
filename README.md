@@ -164,7 +164,7 @@ Double-tap a knob for the large value overlay.
 
 ### Loading JX-3P patches
 
-Copy patch files into `Content/Patches` inside the `GreasyCratez - VST - Juicez` folder on your MPC drive, then load
+Copy patch files into `Content/Banks` (or `Content/Patches`; an update replaces both, so keep a copy) inside the `GreasyCratez - VST - Juicez` folder on your MPC drive, then load
 Juicez again. It reads:
 
 * **.syx** SysEx banks from JX-3P MIDI retrofit firmware (the 32-patch bank dump, 1351 bytes) and similar
@@ -319,6 +319,8 @@ from code. Its fonts, Barlow Semi Condensed and Archivo Black, use the SIL Open 
 Built with Akai's MPC Plugin SDK.
 
 ## Changes
+
+* **0.6.2** Patch files can also go in `Content/Banks` in the plugin folder. Tested on the MPC Key 61 (MPC OS 3.11.0.12).
 
 * **0.6.1** Sounds mode tile and Track Edit icon added. Sound, parameters and Q-Links unchanged.
 

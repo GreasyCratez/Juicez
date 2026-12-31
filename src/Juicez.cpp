@@ -68,7 +68,7 @@ public:
         i.name = "Juicez";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('J', 'c', 'e', 'z');   // == "uid" in plugin.json; never changes
-        i.version = 610;                                // 0.6.1
+        i.version = 6020;                               // 0.6.2
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -107,6 +107,8 @@ public:
         // JX-3P banks the player copied into Content/Patches (read once, here)
         imports_.reserve(kImportSlots);
         importFiles_ = loadPatchFolder(mpc::contentPath("Patches"), imports_, kImportSlots);
+        for (const std::string& d : { mpc::contentPath("Banks"), mpc::pluginFolder() + "/Banks" })      // the GreasyCratez standard place
+            importFiles_ += loadPatchFolder(d, imports_, kImportSlots);
         seqVersion_.store(0);
     }
 
